@@ -63,7 +63,7 @@ Hooks.on("updateActor", (actor, changes) => {
 // Off-guard on uneven ground follows the token.
 Hooks.on("updateToken", (doc, changes) => {
   if (!isActiveGM() || !("x" in changes || "y" in changes)) return;
-  refreshUneven(doc.parent, doc);
+  refreshUneven(doc.parent, doc, { x: changes.x ?? doc.x, y: changes.y ?? doc.y });
 });
 
 // Terrain and self-rearming traps count down each combat round.

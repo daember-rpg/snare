@@ -1,7 +1,8 @@
 import { MODULE_ID, RANKS, VALUED, CONDITIONS, TERRAIN } from "./constants.js";
 import {
   getTrap, getTraps, updateState, cellCenter, tokenCell, cheb, triggerKeys, terrainCellsOf, triggerCentroid,
-  degreeOf, DEGREES, whisperGM, whisperOwners, announce, esc, exemptReason, cellTopLeft, isPC, isPartyToken, sameLevel
+  degreeOf, DEGREES, whisperGM, whisperOwners, announce, esc, exemptReason, cellTopLeft, isPC, isPartyToken, sameLevel,
+  pointCell, tokenCenterAt
 } from "./store.js";
 import { onMessage, broadcastFx } from "./socket.js";
 import { requestDraw } from "./overlay.js";
@@ -435,8 +436,8 @@ export { isPC, isPartyToken, triggerCentroid };
 
 const UNEVEN_SLUG = "snare-uneven-ground";
 
-function unevenAt(scene, doc) {
-  const k = tokenCell(doc).join(",");
+function unevenAt(scene, doc, pos) {
+  const k = (pos ? pointCell(tokenCenterAt(doc, pos)) : tokenCell(doc)).join(",");
   for (const trap of getTraps(scene)) {
     if (!sameLevel(trap, doc)) continue;
     for (const t of trap.state.terrain) {
@@ -453,14 +454,27 @@ function unevenAt(scene, doc) {
  * Off-guard while on uneven ground, as the real condition so it shows on the token.
  * The token remembers whether Snare added it, so an Off-Guard from something else is never removed.
  */
-export async function refreshUneven(scene, doc) {
+const unevenQueue = new Map();
+
+/**
+ * @param {object} [pos] where the token ends up ({x, y}), from the update itself: during V14 movement the document
+ * can still report the square it is leaving, which made Off-Guard arrive one step late.
+ */
+export function refreshUneven(scene, doc, pos) {
+  const prev = unevenQueue.get(doc?.id) ?? Promise.resolve();
+  const next = prev.then(() => applyUneven(scene, doc, pos)).catch(() => {});
+  unevenQueue.set(doc?.id, next);
+  return next;
+}
+
+async function applyUneven(scene, doc, pos) {
   const actor = doc?.actor;
   if (!actor || !scene) return;
   // Clean up the effect item older versions used.
   const legacy = actor.items.filter((i) => i.getFlag?.(MODULE_ID, "uneven"));
   if (legacy.length) await actor.deleteEmbeddedDocuments("Item", legacy.map((i) => i.id)).catch(() => {});
   const mark = doc.getFlag(MODULE_ID, "offGuard");
-  const on = !!unevenAt(scene, doc);
+  const on = !!unevenAt(scene, doc, pos);
   try {
     if (on && !mark) {
       if (actor.hasCondition?.("off-guard")) await doc.setFlag(MODULE_ID, "offGuard", "existing");
