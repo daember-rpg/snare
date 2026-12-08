@@ -270,7 +270,7 @@ async function buildTerrain(scene, trap, e) {
     id: foundry.utils.randomID(), effectId: e.id, terrain: e.terrain, cells,
     balanceDC: Number(e.balanceDC) || 15, hazDamage: e.hazDamage, hazType: e.hazType ?? "fire",
     affects: e.affects, exemptTokens: [...(e.exemptTokens ?? [])], exemptTraits: [...(e.exemptTraits ?? [])],
-    offGuard: e.offGuard !== false, failResult: e.failResult ?? "stop", fallDamage: e.fallDamage ?? "",
+    offGuard: e.offGuard !== false, failResult: e.failResult ?? "prone", fallDamage: e.fallDamage ?? "",
     roundsLeft: e.duration === "rounds" ? Number(e.rounds) || 1 : null, regionId: null
   };
   if (e.terrain !== "hazardous") entry.regionId = await createCostRegion(scene, trap, entry);

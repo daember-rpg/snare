@@ -21,7 +21,7 @@ export function registerMovement() {
       const traps = getTraps(scene).filter((t) => sameLevel(t, doc));
       if (!traps.length) return;
       const plan = buildPath(doc, movement);
-      if (!plan.cells.length || !needsSnare(scene, traps, doc, plan.cells)) return;
+      if (!plan.cells.length || !needsSnare(scene, traps, doc, plan.cells, plan.start)) return;
       handleMove(scene, doc, movement, plan).catch((err) => console.error(`${MODULE_ID} | movement`, err));
       return false;
     } catch (err) {
@@ -50,7 +50,8 @@ function buildPath(doc, movement) {
   const wps = waypointList(movement);
   let prev = tokenCenterAt(doc, movement.origin ?? doc);
   const cells = [];
-  let last = key(pointCell(prev));
+  const start = pointCell(prev);
+  let last = key(start);
   wps.forEach((wp, seg) => {
     const c = tokenCenterAt(doc, wp);
     for (const cell of cellsBetween(prev, c)) {
@@ -61,7 +62,18 @@ function buildPath(doc, movement) {
     }
     prev = c;
   });
-  return { wps, cells };
+  return { wps, cells, start };
+}
+
+/**
+ * Balance is rolled when a creature steps onto slippery ground from outside it. Moving around while already on
+ * it costs double (Foundry's ruler) but asks for no new roll, so square-by-square movement doesn't stall the table.
+ */
+function entersSlippery(traps, prevKey, k, doc) {
+  const t = activeTerrainAt(traps, k);
+  if (!t || t.terrain !== "slippery" || exemptReason(t, doc)) return null;
+  const before = prevKey ? activeTerrainAt(traps, prevKey) : null;
+  return before?.terrain === "slippery" ? null : t;
 }
 
 function rolledKey(scene, trap, actor) { return `${scene.id}:${trap.id}:${actor.id}`; }
@@ -74,18 +86,22 @@ function activeTerrainAt(traps, k) {
   return null;
 }
 
-function needsSnare(scene, traps, doc, cells) {
+function needsSnare(scene, traps, doc, cells, start) {
   const pc = isPC(doc);
+  let prevKey = start ? key(start) : null;
   for (const { cell } of cells) {
     const k = key(cell);
+    const from = prevKey;
+    prevKey = k;
     for (const trap of traps) {
       if (trap.state.status === "armed") {
         if (triggerKeys(trap).has(k) && canTrigger(trap, doc)) return true;
         if (pc && detectKeys(trap).has(k) && !hasRolled(scene, trap, doc.actor)) return true;
       }
     }
+    if (entersSlippery(traps, from, k, doc)) return true;
     const t = activeTerrainAt(traps, k);
-    if (t && (t.terrain === "slippery" || t.terrain === "hazardous") && !exemptReason(t, doc)) return true;
+    if (t?.terrain === "hazardous" && !exemptReason(t, doc)) return true;
   }
   return false;
 }
@@ -114,15 +130,17 @@ async function handleMove(scene, doc, movement, plan) {
     }
 
     // 2. Active terrain under this square.
+    const fromKey = n === 0 ? (plan.start ? key(plan.start) : null) : key(plan.cells[n - 1].cell);
+    const enter = entersSlippery(traps, fromKey, k, doc);
     const t = activeTerrainAt(traps, k);
     if (t && !exemptReason(t, doc)) {
-      if (t.terrain === "slippery" && !balanced) {
-        const deg = await balanceCheck(doc, t);
+      if (enter && !balanced) {
+        const deg = await balanceCheck(doc, enter);
         if (deg >= 2) balanced = true;
         else {
           stop = n;
-          fallProne = deg === 0 || t.failResult === "prone";
-          if (deg === 0 && t.fallDamage) await fallDamage(doc, t.fallDamage);
+          if (deg === 0 && enter.fallDamage) await fallDamage(doc, enter.fallDamage);
+          fallProne = deg === 0 || (enter.failResult ?? "prone") === "prone";
           break outer;
         }
       } else if (t.terrain === "hazardous") {
@@ -195,7 +213,7 @@ async function balanceCheck(doc, t) {
   }
   const text = deg === 3 ? "crosses at full speed"
     : deg === 2 ? "keeps their footing; the ground counts as difficult terrain"
-    : deg === 1 ? (t.failResult === "prone" ? "falls prone, and their turn ends" : "stops to keep their balance")
+    : deg === 1 ? ((t.failResult ?? "prone") === "prone" ? "falls prone, and their turn ends" : "stops to keep their balance")
     : "falls prone, and their turn ends";
   await announce(`Balance (Acrobatics ${total} vs DC ${dc}): ${esc(doc.name)} ${text}.${t.offGuard !== false ? " They are off-guard while on this ground." : ""}`, "fa-snowflake");
   return deg;

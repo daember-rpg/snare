@@ -37,9 +37,9 @@ export const DTYPES = ["piercing", "slashing", "bludgeoning", "fire", "cold", "e
 /** What each terrain does, in Player Core terms. */
 export function terrainRules(e) {
   if (e.terrain === "slippery") {
-    const fail = e.failResult === "prone" ? "they fall prone and their turn ends" : "they stop to keep their balance";
+    const fail = (e.failResult ?? "prone") === "prone" ? "they fall prone and their turn ends" : "they stop to keep their balance";
     const fall = e.fallDamage ? `, taking ${e.fallDamage} bludgeoning damage` : "";
-    return `Uneven ground, Balance DC ${e.balanceDC}.${e.offGuard !== false ? " Creatures on it are off-guard (applied and removed automatically)." : ""} Crossing it takes an Acrobatics check: on a critical success they move normally; on a success it counts as difficult terrain; on a failure ${fail}; on a critical failure they fall prone${fall} and their turn ends.`;
+    return `Uneven ground, Balance DC ${e.balanceDC}.${e.offGuard !== false ? " Creatures on it are off-guard (applied and removed automatically)." : ""} Stepping onto it takes an Acrobatics check, once, when entering; moving around while already on it asks for no new roll: on a critical success they move normally; on a success it counts as difficult terrain; on a failure ${fail}; on a critical failure they fall prone${fall} and their turn ends.`;
   }
   if (e.terrain === "difficult") return "Each square costs 5 extra feet of movement, and creatures can't Step into it.";
   if (e.terrain === "greater") return "Each square costs 10 extra feet of movement.";
