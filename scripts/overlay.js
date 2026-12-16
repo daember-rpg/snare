@@ -46,7 +46,7 @@ export function paintCells(cells) {
 }
 export function endPaintPreview() {
   painting = null;
-  previewG?.clear();
+  if (previewG && !previewG.destroyed) previewG.clear();
   requestDraw();
 }
 function paintPreview() {
