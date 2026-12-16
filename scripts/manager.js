@@ -83,7 +83,7 @@ export class SnareManager extends ApplicationV2 {
 
   #select(id) {
     this.#flush();
-    this.stopPaint(false);
+    try { this.stopPaint(false); } catch (err) { console.warn(`${MODULE_ID} | stopping paint`, err); this.paint = null; }
     drafts.delete(this.selectedId);
     this.selectedId = id;
     const t = id ? getTrap(this.scene, id) : null;
@@ -505,7 +505,10 @@ export class SnareManager extends ApplicationV2 {
       const el = ev.target.closest("[data-action]");
       if (!el || el.disabled || !root.contains(el)) return;
       ev.preventDefault();
-      this.#action(el.dataset.action, el);
+      Promise.resolve().then(() => this.#action(el.dataset.action, el)).catch((err) => {
+        console.error(`${MODULE_ID} | ${el.dataset.action} failed`, err);
+        ui.notifications.error(`Snare: "${el.dataset.action}" failed: ${err?.message ?? err}. Press F12 for details.`);
+      });
     });
     root.addEventListener("input", (ev) => {
       const el = ev.target;

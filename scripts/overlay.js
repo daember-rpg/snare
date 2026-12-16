@@ -44,14 +44,21 @@ export function paintCells(cells) {
   painting.cells = cells;
   paintPreview();
 }
+/**
+ * A graphic can outlive the canvas that drew it (switching floors or scenes tears the canvas down),
+ * leaving an object whose insides are gone. Clear it safely, and forget it if it is dead.
+ */
+function usable(g) {
+  if (!g || g.destroyed || !g.parent || g.parent.destroyed) return false;
+  try { g.clear(); return true; } catch (err) { return false; }
+}
 export function endPaintPreview() {
   painting = null;
-  if (previewG && !previewG.destroyed) previewG.clear();
+  if (!usable(previewG)) previewG = null;
   requestDraw();
 }
 function paintPreview() {
-  if (!previewG || previewG.destroyed) return;
-  previewG.clear();
+  if (!usable(previewG)) { previewG = null; return; }
   if (!painting || !canvas?.ready) return;
   const gs = canvas.grid.size;
   const [color, alpha] = painting.mode === "trigger" ? [C.ember, 0.34] : [C.ice, 0.3];
@@ -61,8 +68,7 @@ function paintPreview() {
   previewG.endFill();
 }
 function paintHover() {
-  if (!hoverG || hoverG.destroyed) return;
-  hoverG.clear();
+  if (!usable(hoverG)) { hoverG = null; return; }
   if (!hover || !game.user.isGM || !canvas?.ready) return;
   const gs = canvas.grid.size;
   const tl = cellTopLeft(hover);
