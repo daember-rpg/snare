@@ -48,6 +48,11 @@ export function paintCells(cells) {
  * A graphic can outlive the canvas that drew it (switching floors or scenes tears the canvas down),
  * leaving an object whose insides are gone. Clear it safely, and forget it if it is dead.
  */
+function kill(obj) {
+  if (!obj || obj.destroyed) return;
+  try { obj.destroy({ children: true }); } catch (err) { /* already gone */ }
+}
+
 function usable(g) {
   if (!g || g.destroyed || !g.parent || g.parent.destroyed) return false;
   try { g.clear(); return true; } catch (err) { return false; }
@@ -110,7 +115,7 @@ export function draw() {
   const root = ensureLayer();
   if (!root) return;
   const keep = new Set([hoverG, previewG, ...[...labels.values()].map((l) => l.obj)]);
-  for (const child of root.removeChildren()) if (!keep.has(child)) child.destroy({ children: true });
+  for (const child of root.removeChildren()) if (!keep.has(child)) kill(child);
   const drawnLabels = new Set();
   root.alpha = game.user.isGM ? (Number(game.settings.get(MODULE_ID, "overlayOpacity")) || 100) / 100 : 1;
   const gs = canvas.grid.size;
@@ -121,6 +126,7 @@ export function draw() {
 
   lastLevel = viewedLevel();
   for (const saved of getTraps(canvas.scene)) {
+    try {
     const trap = drafts.get(saved.id) ? { ...drafts.get(saved.id), state: saved.state } : saved;
     if (!trapVisibleOnViewedLevel(trap)) continue;
     const st = trap.state;
@@ -189,7 +195,7 @@ export function draw() {
       const size = Math.max(12, gs * 0.26);
       let cached = labels.get(trap.id);
       if (!cached || cached.obj.destroyed || cached.text !== text || cached.size !== size) {
-        cached?.obj?.destroy?.();
+        kill(cached?.obj);
         const obj = new PIXI.Text(text, {
           fontFamily: "Cinzel, serif", fontSize: size, fontWeight: "600",
           fill: C.ink, stroke: 0x0f0d0c, strokeThickness: 4, letterSpacing: 1
@@ -204,8 +210,11 @@ export function draw() {
       label.position.set(mid.x, top - 4);
       root.addChild(label);
     }
+      } catch (err) {
+      console.warn(`${MODULE_ID} | could not draw a trap`, err);
+    }
   }
-  for (const [id, l] of labels) if (!drawnLabels.has(id)) { l.obj.destroy(); labels.delete(id); }
+  for (const [id, l] of labels) if (!drawnLabels.has(id)) { kill(l.obj); labels.delete(id); }
   if (!previewG || previewG.destroyed) previewG = new PIXI.Graphics();
   root.addChild(previewG);
   paintPreview();
