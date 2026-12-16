@@ -263,6 +263,8 @@
 .snare-app .snare-act:hover { background: var(--sn-fill-3); }
 .snare-app .snare-act.is-on { background: var(--sn-gold-soft); box-shadow: inset 0 0 0 1px var(--sn-gold-line), 0 0 14px rgba(212, 178, 90, 0.18); color: var(--sn-gold-light); }
 
+.snare-error { margin: 10px 14px 0; padding: 9px 12px; border-radius: 10px; background: var(--sn-ember-soft); box-shadow: inset 0 0 0 1px rgba(200, 85, 61, 0.45); color: var(--sn-ember-light); font-size: 13px; }
+
 /* Guided creation */
 .snare-wizard { display: flex; flex-direction: column; min-height: 100%; gap: 18px; }
 .snare-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }

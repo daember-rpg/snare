@@ -39,9 +39,22 @@ export class SnareManager extends ApplicationV2 {
   static #instance = null;
   static open() {
     if (!game.user.isGM) return ui.notifications.warn("Snare: only the GM can build traps.");
-    if (!this.#instance) this.#instance = new SnareManager();
-    this.#instance.render({ force: true });
-    return this.#instance;
+    try {
+      if (!this.#instance) this.#instance = new SnareManager();
+      const app = this.#instance;
+      Promise.resolve(app.render({ force: true })).catch((err) => SnareManager.#report(err, true));
+      return app;
+    } catch (err) {
+      SnareManager.#report(err, true);
+      this.#instance = null;
+    }
+  }
+
+  /** Shows what went wrong on screen, so a failure never looks like "nothing happens". */
+  static #report(err, reset = false) {
+    console.error(`${MODULE_ID} | the Snare window failed`, err);
+    ui.notifications.error(`Snare could not open: ${err?.message ?? err}. Press F12 for details.`, { permanent: true });
+    if (reset) { try { this.#instance?.close({ animate: false }); } catch (e) { /* ignore */ } this.#instance = null; }
   }
   static get instance() { return this.#instance; }
 
@@ -135,15 +148,32 @@ export class SnareManager extends ApplicationV2 {
   /* ---------------- rendering ---------------- */
 
   async _renderHTML() {
-    await this.#loadHazards();
-    await this.#assignFloors();
-    if (this.selectedId && !getTrap(this.scene, this.selectedId)) this.#select(null);
-    if (!this.selectedId && this.tab === "traps" && !this.wizard) {
-      const first = getTraps(this.scene)[0];
-      if (first) this.#select(first.id);
+    const step = async (label, fn) => {
+      try { return await fn(); } catch (err) { console.error(`${MODULE_ID} | ${label}`, err); this.#lastError = `${label}: ${err?.message ?? err}`; return null; }
+    };
+    this.#lastError = null;
+    await step("loading PF2e hazards", () => this.#loadHazards());
+    await step("assigning floors", () => this.#assignFloors());
+    await step("selecting a trap", () => {
+      if (this.selectedId && !getTrap(this.scene, this.selectedId)) this.#select(null);
+      if (!this.selectedId && this.tab === "traps" && !this.wizard) {
+        const first = getTraps(this.scene)[0];
+        if (first) this.#select(first.id);
+      }
+    });
+    let html = await step("drawing the window", () => this.#html());
+    if (html == null) {
+      // Fall back to the plain list so the window still opens and can be used.
+      this.paint = null; this.wizard = null; this.draft = null; this.selectedId = null; this.tab = "traps";
+      html = await step("drawing the trap list", () => this.#html()) ?? "";
     }
-    return this.#html();
+    if (this.#lastError) {
+      ui.notifications.error(`Snare: ${this.#lastError}. Press F12 for details.`);
+      html = `<div class="snare-error"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(this.#lastError)}</div>` + html;
+    }
+    return html || `<div class="snare-empty">Snare could not draw this window. Press F12 for details.</div>`;
   }
+  #lastError = null;
 
   _replaceHTML(result, content) {
     const body = content.querySelector(".snare-main");
