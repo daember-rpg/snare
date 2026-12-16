@@ -45,6 +45,6 @@
   "socket": true,
   "url": "https://github.com/daember-rpg/snare",
   "manifest": "https://raw.githubusercontent.com/daember-rpg/snare/main/module.json",
-  "download": "https://raw.githubusercontent.com/daember-rpg/snare/v0.6.4/dist/module.zip",
+  "download": "https://raw.githubusercontent.com/daember-rpg/snare/main/dist/module.zip",
   "bugs": "https://github.com/daember-rpg/snare/issues"
 }
