@@ -277,10 +277,17 @@ export class SnareManager extends ApplicationV2 {
   #listItems() {
     const traps = getTraps(this.scene);
     if (!traps.length) return `<p class="snare-muted small">No traps on this scene yet.</p>`;
-    return traps.map((t) => `<button type="button" class="snare-item${t.id === this.selectedId && this.tab === "traps" ? " is-on" : ""}" data-action="select" data-id="${t.id}">
+    const levels = sceneLevels(this.scene), viewed = viewedLevel();
+    const floorOf = (t) => (t.sceneLevel ? levels.find((l) => l.id === t.sceneLevel)?.name ?? "another floor" : null);
+    return traps.map((t) => {
+      const floor = levels.length ? floorOf(t) : null;
+      const elsewhere = !!(t.sceneLevel && viewed && t.sceneLevel !== viewed);
+      return `<button type="button" class="snare-item${t.id === this.selectedId && this.tab === "traps" ? " is-on" : ""}${elsewhere ? " elsewhere" : ""}" data-action="select" data-id="${t.id}">
       <span class="snare-item-name">${esc(t.name)}</span>
       <span class="snare-item-meta"><span class="snare-pill ${t.state.status}">${t.state.status}</span> Level ${t.level}</span>
-    </button>`).join("");
+      ${levels.length ? `<span class="snare-item-floor"><i class="fa-solid fa-layer-group"></i> ${esc(floor ?? "Every floor")}${elsewhere ? " · not this floor" : ""}</span>` : ""}
+    </button>`;
+    }).join("");
   }
 
   #createOptions() {
@@ -370,6 +377,7 @@ export class SnareManager extends ApplicationV2 {
       <button type="button" class="snare-icon" data-action="duplicate" data-tooltip="Duplicate" aria-label="Duplicate"><i class="fa-solid fa-clone"></i></button>
       <button type="button" class="snare-icon danger" data-action="delete" data-tooltip="Delete trap" aria-label="Delete trap"><i class="fa-solid fa-trash"></i></button>
     </div>
+    ${t.sceneLevel && viewedLevel() && t.sceneLevel !== viewedLevel() ? `<div class="snare-floor-note"><i class="fa-solid fa-layer-group"></i> This trap is on <b>${esc(sceneLevels(this.scene).find((l) => l.id === t.sceneLevel)?.name ?? "another floor")}</b>, so its markings are hidden on the floor you're viewing. Switch floors to see it, or change Floor below.</div>` : ""}
     ${this.#stateHTML(saved)}
     ${this.paint ? `<div class="snare-painting"><i class="fa-solid fa-paintbrush"></i> ${this.#paintHint()} Right-click or press Done to stop.</div>` : ""}
 

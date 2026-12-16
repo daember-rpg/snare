@@ -2,7 +2,7 @@
   "id": "snare",
   "title": "Snare",
   "description": "Pathfinder 2e traps without the bookkeeping: secret detection driven by exploration activities, triggers apart from where the attack comes from, chained effects, and terrain that knows who it affects.",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "authors": [
     {
       "name": "Fernando Melo (Hello Melo Design)",
@@ -45,6 +45,6 @@
   "socket": true,
   "url": "https://github.com/daember-rpg/snare",
   "manifest": "https://raw.githubusercontent.com/daember-rpg/snare/main/module.json",
-  "download": "https://raw.githubusercontent.com/daember-rpg/snare/4e8706fe4ba0ddb49598a32ee45c26a3cdf2b5e8/dist/module.zip",
+  "download": "https://raw.githubusercontent.com/daember-rpg/snare/main/dist/module.zip",
   "bugs": "https://github.com/daember-rpg/snare/issues"
 }
