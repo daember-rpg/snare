@@ -22,6 +22,11 @@ Hooks.once("init", () => {
     scope: "client", config: true, type: Number, range: { min: 10, max: 100, step: 5 }, default: 100,
     onChange: () => requestDraw()
   });
+  game.settings.register(MODULE_ID, "followLevel", {
+    name: "Players follow their token between floors",
+    hint: "When a token a player controls changes floor (stairs, Change Level regions), that player's view moves with it, even if they own another token left on the old floor, such as a familiar or a second character.",
+    scope: "world", config: true, type: Boolean, default: true
+  });
   game.keybindings.register(MODULE_ID, "open", {
     name: "Open Snare",
     editable: [{ key: "KeyT", modifiers: ["Shift"] }],
