@@ -7,7 +7,7 @@ import {
   sceneLevels, viewedLevel
 } from "./store.js";
 import { drafts, requestDraw, setHover, setOpacity, beginPaintPreview, paintCells, endPaintPreview } from "./overlay.js";
-import { fireTrap, tickRound, attemptDisable, clearTerrain, activityOf, syncFeature } from "./engine.js";
+import { fireTrap, tickRound, attemptDisable, clearTerrain, activityOf, syncFeature, sweepRegions, refreshUnevenAll } from "./engine.js";
 import { pyreReady } from "./pyre.js";
 import { TEMPLATES, HIDDENNESS, FEATURE_CARD } from "./templates.js";
 
@@ -586,6 +586,8 @@ export class SnareManager extends ApplicationV2 {
         drafts.delete(t.id);
         const id = t.id; this.draft = null; this.selectedId = null;
         await deleteTrap(scene, id);
+        await sweepRegions(scene);
+        await refreshUnevenAll(scene);
         return this.render();
       }
       case "duplicate": {

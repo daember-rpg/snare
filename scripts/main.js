@@ -3,7 +3,7 @@ import { initSocket, onMessage } from "./socket.js";
 import { playFx } from "./pyre.js";
 import { draw, requestDraw, watchLevel } from "./overlay.js";
 import { registerMovement } from "./movement.js";
-import { registerEngine, patchMovementCost, tickRound, fireTrap, refreshUneven } from "./engine.js";
+import { registerEngine, patchMovementCost, tickRound, fireTrap, refreshUneven, sweepRegions, refreshUnevenAll } from "./engine.js";
 import { SnareManager } from "./manager.js";
 import { ActivityPicker, registerActivityEntryPoints } from "./activity.js";
 import { isActiveGM } from "./store.js";
@@ -43,9 +43,13 @@ Hooks.once("ready", () => {
   console.log(`${MODULE_ID} | Ready, version ${mod?.version ?? "?"}`);
 });
 
-Hooks.on("canvasReady", () => {
+Hooks.on("canvasReady", async () => {
   draw();
   watchLevel();
+  if (isActiveGM()) {
+    const n = await sweepRegions(canvas.scene);
+    if (n) { ui.notifications.info(`Snare: removed ${n} leftover terrain area${n > 1 ? "s" : ""} from deleted traps.`); await refreshUnevenAll(canvas.scene); }
+  }
   if (SnareManager.instance?.rendered) SnareManager.instance.render();
 });
 

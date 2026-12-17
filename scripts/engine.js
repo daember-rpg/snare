@@ -303,7 +303,7 @@ async function createCostRegion(scene, trap, entry) {
       ...(trap.sceneLevel ? { levels: [trap.sceneLevel] } : {}),
       visibility: CONST.REGION_VISIBILITY?.LAYER ?? 0,
       behaviors: [{ type: "modifyMovementCost", name: "Snare terrain", system: { difficulties } }],
-      flags: { [MODULE_ID]: { terrain: { affects: entry.affects, exemptTokens: entry.exemptTokens, exemptTraits: entry.exemptTraits } } }
+      flags: { [MODULE_ID]: { trapId: trap.id, terrain: { affects: entry.affects, exemptTokens: entry.exemptTokens, exemptTraits: entry.exemptTraits } } }
     }]);
     return region?.id ?? null;
   } catch (err) {
@@ -360,8 +360,18 @@ export async function tickRound(scene) {
 }
 
 /** A scene feature is always active: its terrain exists from the moment it is set up, with nothing to find or disable. */
-export async function syncFeature(scene, trap) {
-  if (!scene || !trap) return;
+const featureQueue = new Map();
+
+/** One rebuild at a time per trap: overlapping rebuilds could each create a region and lose track of the other. */
+export function syncFeature(scene, trap) {
+  if (!scene || !trap) return Promise.resolve();
+  const prev = featureQueue.get(trap.id) ?? Promise.resolve();
+  const next = prev.then(() => rebuildFeature(scene, getTrap(scene, trap.id) ?? trap)).catch((err) => console.warn(`${MODULE_ID} | rebuilding terrain`, err));
+  featureQueue.set(trap.id, next);
+  return next;
+}
+
+async function rebuildFeature(scene, trap) {
   for (const t of trap.state.terrain) if (t.regionId) await scene.regions?.get(t.regionId)?.delete().catch(() => {});
   if (!trap.feature) {
     if (trap.state.status === "active") await updateState(scene, trap.id, { status: "armed", terrain: [] });
@@ -375,11 +385,29 @@ export async function syncFeature(scene, trap) {
   }
   await updateState(scene, trap.id, { status: "active", terrain, detectedBy: [], rolledBy: [], progress: 0, rearmIn: 0 });
   requestDraw();
+  await sweepRegions(scene);
   await refreshUnevenAll(scene);
+}
+
+/**
+ * Deletes Snare's movement-cost regions that no trap on the scene still owns: left over from a deleted trap,
+ * from older versions, or from rebuilds that overlapped.
+ */
+export async function sweepRegions(scene) {
+  if (!scene?.regions) return 0;
+  const traps = getTraps(scene);
+  const owned = new Set(traps.flatMap((t) => t.state.terrain.map((e) => e.regionId).filter(Boolean)));
+  const stale = scene.regions.filter((r) => r.flags?.[MODULE_ID] && !owned.has(r.id)).map((r) => r.id);
+  if (!stale.length) return 0;
+  await scene.deleteEmbeddedDocuments("Region", stale).catch((err) => console.warn(`${MODULE_ID} | could not delete leftover regions`, err));
+  return stale.length;
 }
 
 export async function clearTerrain(scene, trap) {
   for (const t of trap.state.terrain) if (t.regionId) await scene.regions?.get(t.regionId)?.delete().catch(() => {});
+  // Anything else this trap made, even if the trap lost track of it.
+  const mine = scene.regions?.filter((r) => r.flags?.[MODULE_ID]?.trapId === trap.id).map((r) => r.id) ?? [];
+  if (mine.length) await scene.deleteEmbeddedDocuments("Region", mine).catch(() => {});
   await updateState(scene, trap.id, { terrain: [] });
   await refreshUnevenAll(scene);
 }
