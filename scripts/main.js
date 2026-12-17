@@ -69,6 +69,23 @@ Hooks.on("updateActor", (actor, changes) => {
   if (foundry.utils.hasProperty(changes, `flags.${MODULE_ID}`)) SnareManager.instance?.refreshState();
 });
 
+// A player's view follows the token they control to its new floor. Core Foundry keeps the old floor when the
+// player still owns a token there (a familiar, a second character).
+Hooks.on("updateToken", (doc, changes) => {
+  if (!("level" in changes) || game.user.isGM || !game.settings.get(MODULE_ID, "followLevel")) return;
+  const scene = doc.parent;
+  if (!scene || scene.id !== canvas?.scene?.id || !doc.isOwner) return;
+  const target = changes.level;
+  if (!target || canvas.level?.id === target) return;
+  const controlled = doc.object?.controlled || canvas.tokens?.controlled?.some((t) => t.id === doc.id);
+  if (!controlled) return;
+  setTimeout(() => {
+    if (canvas.level?.id === target) return;
+    try { scene.view({ level: target, controlledTokens: [doc.id] }); }
+    catch (err) { console.warn(`${MODULE_ID} | could not follow ${doc.name} to its new floor`, err); }
+  }, 50);
+});
+
 // Off-guard on uneven ground follows the token.
 Hooks.on("updateToken", (doc, changes) => {
   if (!isActiveGM() || !("x" in changes || "y" in changes)) return;
